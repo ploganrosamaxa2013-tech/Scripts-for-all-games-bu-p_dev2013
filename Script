@@ -1,120 +1,84 @@
-
 local Players = game:GetService("Players")
-local Teams = game:GetService("Teams")
-
 local LocalPlayer = Players.LocalPlayer
 
-local Rayfield = loadstring(game:HttpGet(
-    "https://sirius.menu/rayfield"
-))()
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
 
 local Window = Rayfield:CreateWindow({
-    Name = "MM2",
-    LoadingTitle = "MM2 Highlight",
-    LoadingSubtitle = "Player ESP",
-    ConfigurationSaving = {
-        Enabled = false
-    }
+   Name = "Roblox Scripts by p_dev2013",
+   LoadingTitle = "p_dev2013 Studio Panel",
+   LoadingSubtitle = "by p_dev2013",
+   ConfigurationSaving = {
+      Enabled = true,
+      FolderName = "p_dev2013_Configs",
+      FileName = "MainConfig"
+   }
 })
 
-local Tab = Window:CreateTab("MM2", 4483362458)
+local MainTab = Window:CreateTab("Asosiy Bo‘lim", 4483362458)
+MainTab:CreateSection("Vizual Sozlamalar")
 
-local Enabled = false
-local Highlights = {}
+local highlightEnabled = false
 
-local function GetTeamColor(player)
-    if player.Team then
-        return player.Team.TeamColor.Color
-    end
+-- O'yinchi xarakteriga jamoa rangiga mos Highlight qo'shish yoki o'chirish funksiyasi
+local function updateCharacterHighlight(player)
+   if player == LocalPlayer then return end
+   local character = player.Character
+   if not character then return end
 
-    return Color3.fromRGB(255, 255, 255)
+   local existingHighlight = character:FindFirstChild("TeamOutlineHighlight")
+
+   if highlightEnabled then
+      if not existingHighlight then
+         existingHighlight = Instance.new("Highlight")
+         existingHighlight.Name = "TeamOutlineHighlight"
+         existingHighlight.FillTransparency = 1 -- Ichki qismi shaffof, faqat kontur
+         existingHighlight.OutlineTransparency = 0
+         existingHighlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+         existingHighlight.Parent = character
+      end
+      -- O'yinchining rasmiy jamoasi (Team) rangini olish
+      existingHighlight.OutlineColor = player.TeamColor.Color
+   else
+      if existingHighlight then
+         existingHighlight:Destroy()
+      end
+   end
 end
 
-local function RemoveHighlight(player)
-    if Highlights[player] then
-        Highlights[player]:Destroy()
-        Highlights[player] = nil
-    end
+-- Barcha o'yinchilar uchun yangilash
+local function refreshAllHighlights()
+   for _, player in ipairs(Players:GetPlayers()) do
+      updateCharacterHighlight(player)
+   end
 end
 
-local function UpdatePlayer(player)
-    if not Enabled or player == LocalPlayer then
-        RemoveHighlight(player)
-        return
-    end
+-- Toggle tugmasi
+local Toggle = MainTab:CreateToggle({
+   Name = "Jamoa Konturini Yoqish / O‘chirish",
+   CurrentValue = false,
+   Flag = "TeamHighlightToggle",
+   Callback = function(Value)
+      highlightEnabled = Value
+      refreshAllHighlights()
+   end,
+})
 
-    local character = player.Character
-    if not character then return end
+-- Yangi o'yinchi qo'shilganda, qayta tirilganda yoki jamoasi o'zgarganda kuzatish
+local function setupPlayerListeners(player)
+   player.CharacterAdded:Connect(function()
+      task.wait(0.2)
+      updateCharacterHighlight(player)
+   end)
 
-    local highlight = Highlights[player]
-
-    if not highlight or highlight.Parent ~= character then
-        RemoveHighlight(player)
-
-        highlight = Instance.new("Highlight")
-        highlight.Name = "MM2_PlayerHighlight"
-        highlight.Adornee = character
-        highlight.Parent = character
-
-        Highlights[player] = highlight
-    end
-
-    highlight.FillTransparency = 1
-    highlight.OutlineTransparency = 0
-    highlight.OutlineColor = GetTeamColor(player)
-    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+   player:GetPropertyChangedSignal("TeamColor"):Connect(function()
+      updateCharacterHighlight(player)
+   end)
 end
-
-local function SetupPlayer(player)
-    player.CharacterAdded:Connect(function()
-        task.wait(0.5)
-        UpdatePlayer(player)
-    end)
-
-    player:GetPropertyChangedSignal("Team"):Connect(function()
-        UpdatePlayer(player)
-    end)
-
-    if player.Character then
-        UpdatePlayer(player)
-    end
-end
-
-local function SetHighlight(state)
-    Enabled = state
-
-    if Enabled then
-        for _, player in ipairs(Players:GetPlayers()) do
-            UpdatePlayer(player)
-        end
-    else
-        for player in pairs(Highlights) do
-            RemoveHighlight(player)
-        end
-    end
-end
-
-Players.PlayerAdded:Connect(SetupPlayer)
-
-Players.PlayerRemoving:Connect(function(player)
-    RemoveHighlight(player)
-end)
 
 for _, player in ipairs(Players:GetPlayers()) do
-    SetupPlayer(player)
+   setupPlayerListeners(player)
 end
 
-Tab:CreateToggle({
-    Name = "Player Highlight",
-    CurrentValue = false,
-    Flag = "PlayerHighlight",
-    Callback = function(Value)
-        SetHighlight(Value)
-    end
-})
-
-Rayfield:Notify({
-    Title = "MM2",
-    Content = "Highlight system loaded!",
-    Duration = 4
-})
+Players.PlayerAdded:Connect(function(player)
+   setupPlayerListeners(player)
+end)
