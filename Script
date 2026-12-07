@@ -1,0 +1,120 @@
+
+local Players = game:GetService("Players")
+local Teams = game:GetService("Teams")
+
+local LocalPlayer = Players.LocalPlayer
+
+local Rayfield = loadstring(game:HttpGet(
+    "https://sirius.menu/rayfield"
+))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "MM2",
+    LoadingTitle = "MM2 Highlight",
+    LoadingSubtitle = "Player ESP",
+    ConfigurationSaving = {
+        Enabled = false
+    }
+})
+
+local Tab = Window:CreateTab("MM2", 4483362458)
+
+local Enabled = false
+local Highlights = {}
+
+local function GetTeamColor(player)
+    if player.Team then
+        return player.Team.TeamColor.Color
+    end
+
+    return Color3.fromRGB(255, 255, 255)
+end
+
+local function RemoveHighlight(player)
+    if Highlights[player] then
+        Highlights[player]:Destroy()
+        Highlights[player] = nil
+    end
+end
+
+local function UpdatePlayer(player)
+    if not Enabled or player == LocalPlayer then
+        RemoveHighlight(player)
+        return
+    end
+
+    local character = player.Character
+    if not character then return end
+
+    local highlight = Highlights[player]
+
+    if not highlight or highlight.Parent ~= character then
+        RemoveHighlight(player)
+
+        highlight = Instance.new("Highlight")
+        highlight.Name = "MM2_PlayerHighlight"
+        highlight.Adornee = character
+        highlight.Parent = character
+
+        Highlights[player] = highlight
+    end
+
+    highlight.FillTransparency = 1
+    highlight.OutlineTransparency = 0
+    highlight.OutlineColor = GetTeamColor(player)
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+end
+
+local function SetupPlayer(player)
+    player.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        UpdatePlayer(player)
+    end)
+
+    player:GetPropertyChangedSignal("Team"):Connect(function()
+        UpdatePlayer(player)
+    end)
+
+    if player.Character then
+        UpdatePlayer(player)
+    end
+end
+
+local function SetHighlight(state)
+    Enabled = state
+
+    if Enabled then
+        for _, player in ipairs(Players:GetPlayers()) do
+            UpdatePlayer(player)
+        end
+    else
+        for player in pairs(Highlights) do
+            RemoveHighlight(player)
+        end
+    end
+end
+
+Players.PlayerAdded:Connect(SetupPlayer)
+
+Players.PlayerRemoving:Connect(function(player)
+    RemoveHighlight(player)
+end)
+
+for _, player in ipairs(Players:GetPlayers()) do
+    SetupPlayer(player)
+end
+
+Tab:CreateToggle({
+    Name = "Player Highlight",
+    CurrentValue = false,
+    Flag = "PlayerHighlight",
+    Callback = function(Value)
+        SetHighlight(Value)
+    end
+})
+
+Rayfield:Notify({
+    Title = "MM2",
+    Content = "Highlight system loaded!",
+    Duration = 4
+})
